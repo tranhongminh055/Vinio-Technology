@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import ModCard, { type ModCardData } from "@/components/ModCard";
 import { formatNumber } from "@/lib/utils";
 
@@ -28,7 +29,6 @@ import {
   Globe,
   ShieldCheck,
   Zap,
-  Sparkles,
   ArrowRight,
   Layers,
   Upload,
@@ -39,7 +39,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [games, trendingMods, collections, stats] = await Promise.all([
+  const [games, trendingMods, collections, stats, currentUser] = await Promise.all([
     prisma.game.findMany({
       where: { catalogStatus: "ACTIVE_HUB" },
       orderBy: [{ totalDownloads: "desc" }, { activeModCount: "desc" }],
@@ -70,7 +70,10 @@ export default async function HomePage() {
       _count: { id: true },
       _sum: { totalDownloads: true, endorsementCount: true },
     }),
+    getCurrentUser(),
   ]);
+
+  const isStaff = Boolean(currentUser && (currentUser.role === "ADMIN" || currentUser.role === "MODERATOR"));
 
   const spotlight =
     trendingMods.find((m: ModCardData) => m.beforeImageUrl && m.afterImageUrl) || trendingMods[0];
@@ -90,11 +93,6 @@ export default async function HomePage() {
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             {/* Left Copy */}
             <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#10F5A0]/30 bg-[#10F5A0]/[0.08] px-3.5 py-1.5 text-xs font-semibold text-[#10F5A0]">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Vinio Technology • 100% Miễn phí • Không quảng cáo • Tải Max Speed</span>
-              </div>
-
               <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.1]">
                 Kho Mod Game PC{" "}
                 <span className="brand-gradient-text">Không Giới Hạn</span> Cho Cộng Đồng Việt Nam
@@ -113,13 +111,23 @@ export default async function HomePage() {
                   Khám phá 100% Game PC
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  href="/upload"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-5 py-3.5 text-sm font-semibold text-white transition hover:border-[#22D3EE]/50 hover:bg-white/[0.09] sm:text-base"
-                >
-                  <Upload className="h-4 w-4 text-[#22D3EE]" />
-                  Đăng tải Mod ngay
-                </Link>
+                {isStaff ? (
+                  <Link
+                    href="/upload"
+                    className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-white/[0.05] px-5 py-3.5 text-sm font-semibold text-white transition hover:border-[#22D3EE]/50 hover:bg-white/[0.09] sm:text-base"
+                  >
+                    <Upload className="h-4 w-4 text-[#22D3EE]" />
+                    Đăng tải Mod ngay
+                  </Link>
+                ) : (
+                  <Link
+                    href="/collections"
+                    className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/15 bg-white/[0.05] px-5 py-3.5 text-sm font-semibold text-white transition hover:border-[#22D3EE]/50 hover:bg-white/[0.09] sm:text-base"
+                  >
+                    <Layers className="h-4 w-4 text-[#22D3EE]" />
+                    Xem Bộ sưu tập Mod
+                  </Link>
+                )}
               </div>
 
               {/* Trust & Scale Metrics */}
@@ -155,9 +163,6 @@ export default async function HomePage() {
                       className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#07090E] via-black/20 to-transparent" />
-                    <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#10F5A0]/40 bg-black/70 px-3 py-1 text-[11px] font-bold text-[#10F5A0] backdrop-blur-md">
-                      <Sparkles className="h-3 w-3" /> MOD NỔI BẬT TUẦN NÀY
-                    </div>
                     <div className="absolute bottom-3 left-3 right-3">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">
                         <span

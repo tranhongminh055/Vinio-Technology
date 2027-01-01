@@ -36,8 +36,7 @@ export default function Footer() {
             <ul className="mt-3 space-y-2 text-sm text-slate-400">
               <li><Link href="/games" className="hover:text-[#10F5A0] transition">Kho 100% Game PC</Link></li>
               <li><Link href="/collections" className="hover:text-[#10F5A0] transition">Bộ sưu tập (Collections)</Link></li>
-              <li><Link href="/leaderboard" className="hover:text-[#10F5A0] transition">Bảng xếp hạng Modder</Link></li>
-              <li><Link href="/upload" className="hover:text-[#10F5A0] transition">Đăng tải Mod mới</Link></li>
+              <li><Link href="/leaderboard" className="hover:text-[#10F5A0] transition">Bảng xếp hạng Cộng đồng</Link></li>
             </ul>
           </div>
 

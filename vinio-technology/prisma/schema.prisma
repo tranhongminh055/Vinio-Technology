@@ -26,9 +26,12 @@ model User {
   bugs         ModBug[]
   posts        ModPost[]
   downloads    ModDownload[]
-  endorsements ModEndorsement[]
-  tracks       ModTrack[]
-  collections  Collection[]
+  endorsements  ModEndorsement[]
+  tracks        ModTrack[]
+  collections   Collection[]
+  favoriteGames FavoriteGame[]
+  notifications Notification[]
+  reports       ModReport[]
 }
 
 model Session {
@@ -65,6 +68,7 @@ model Game {
   categories  Category[]
   mods        Mod[]
   collections Collection[]
+  favoritedBy FavoriteGame[]
 
   @@index([normalizedName])
   @@index([catalogStatus])
@@ -130,6 +134,7 @@ model Mod {
   endorsements    ModEndorsement[]
   tracks          ModTrack[]
   collectionItems CollectionItem[]
+  reports         ModReport[]
 
   @@unique([gameId, slug])
   @@index([normalizedTitle])
@@ -284,5 +289,44 @@ model CollectionItem {
   notes        String?
 
   @@unique([collectionId, modId])
+}
+
+model FavoriteGame {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId    String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, gameId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   @default("MOD_UPDATE") // MOD_UPDATE | BUG_REPLY | SYSTEM
+  title     String
+  message   String
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+model ModReport {
+  id         String   @id @default(cuid())
+  modId      String
+  mod        Mod      @relation(fields: [modId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String   // DMCA | BROKEN_LINK | MALWARE | INCOMPATIBLE | OTHER
+  details    String
+  status     String   @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  adminNote  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 

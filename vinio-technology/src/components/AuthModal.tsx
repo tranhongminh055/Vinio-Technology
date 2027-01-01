@@ -84,7 +84,7 @@ export default function AuthModal({
               {mode === "login" ? "Đăng nhập Vinio Technology" : "Tạo tài khoản miễn phí 100%"}
             </h2>
             <p className="text-xs text-slate-400">
-              Tải mod, Endorse, Track cập nhật, báo lỗi & đăng mod không giới hạn.
+              Tải mod tốc độ tối đa, Endorse, Track cập nhật & báo lỗi hoàn toàn miễn phí.
             </p>
           </div>
           <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white">

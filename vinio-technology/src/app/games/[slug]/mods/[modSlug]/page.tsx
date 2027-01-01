@@ -50,6 +50,18 @@ export default async function ModDetailPage({
             },
           },
         },
+        requiredBy: {
+          include: {
+            mod: {
+              select: { id: true, slug: true, title: true, latestVersion: true, game: { select: { slug: true } } },
+            },
+          },
+        },
+        collectionItems: {
+          include: {
+            collection: { select: { id: true, slug: true, title: true, successRate: true } },
+          },
+        },
         changelogs: { orderBy: { createdAt: "desc" } },
         bugs: {
           include: { reporter: { select: { username: true, displayName: true } } },

@@ -22,8 +22,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Vui lòng đăng nhập để tạo Bộ sưu tập." }, { status: 401 });
+  if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
+    return NextResponse.json({ error: "Chỉ Quản trị viên mới có quyền tạo Bộ sưu tập." }, { status: 403 });
   }
 
   const body = (await req.json()) as {
@@ -32,9 +32,15 @@ export async function POST(req: NextRequest) {
     summary?: string;
     descriptionMd?: string;
     modIds?: string[];
+    items?: Array<{ modId: string; isRequired?: boolean; notes?: string }>;
   };
 
-  if (!body.gameId || !body.title?.trim() || !body.modIds?.length) {
+  const normalizedItems =
+    body.items && body.items.length > 0
+      ? body.items
+      : (body.modIds || []).map((modId) => ({ modId, isRequired: true, notes: "" }));
+
+  if (!body.gameId || !body.title?.trim() || normalizedItems.length === 0) {
     return NextResponse.json({ error: "Vui lòng chọn game, nhập tên và chọn ít nhất 1 mod." }, { status: 400 });
   }
 
@@ -55,10 +61,11 @@ export async function POST(req: NextRequest) {
       descriptionMd: (body.descriptionMd || body.summary || "").trim(),
       coverUrl: game.heroBgUrl || game.coverUrl,
       items: {
-        create: body.modIds.map((modId, idx) => ({
-          modId,
+        create: normalizedItems.map((item, idx) => ({
+          modId: item.modId,
           loadOrder: idx + 1,
-          isRequired: true,
+          isRequired: item.isRequired ?? true,
+          notes: item.notes?.trim() || null,
         })),
       },
     },

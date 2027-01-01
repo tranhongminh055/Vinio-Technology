@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { formatNumber, safeJsonParse } from "@/lib/utils";
 import GameHubClient from "@/components/GameHubClient";
+import FavoriteGameButton from "@/components/FavoriteGameButton";
 import { ExternalLink, Upload, Layers, Download, ShieldCheck, ArrowLeft } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +38,7 @@ export default async function GameHubPage({
 }) {
   const { slug } = await params;
 
-  const [game, categories] = await Promise.all([
+  const [game, categories, currentUser] = await Promise.all([
     prisma.game.findUnique({
       where: { slug },
       include: {
@@ -56,10 +58,24 @@ export default async function GameHubPage({
       where: { gameId: null },
       orderBy: { sortOrder: "asc" },
     }),
+    getCurrentUser(),
   ]);
 
   if (!game) notFound();
+  const isStaff = Boolean(currentUser && (currentUser.role === "ADMIN" || currentUser.role === "MODERATOR"));
+  const initialFavorited = currentUser
+    ? Boolean(
+      await prisma.favoriteGame.findUnique({
+        where: { userId_gameId: { userId: currentUser.id, gameId: game.id } },
+      })
+    )
+    : false;
   const genres = safeJsonParse<string[]>(game.genresJson, ["PC Game"]);
+  const serializedMods = game.mods.map((m) => ({
+    ...m,
+    createdAt: m.createdAt.toISOString(),
+    updatedAt: m.updatedAt.toISOString(),
+  }));
 
   return (
     <div className="relative min-h-screen">
@@ -141,13 +157,18 @@ export default async function GameHubPage({
               </div>
             </div>
 
-            <Link
-              href={`/upload?game=${game.slug}`}
-              className="brand-btn inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm shrink-0"
-            >
-              <Upload className="h-4 w-4" />
-              Đăng Mod cho game này
-            </Link>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <FavoriteGameButton gameId={game.id} initialFavorited={initialFavorited} />
+              {isStaff && (
+                <Link
+                  href={`/upload?game=${game.slug}`}
+                  className="brand-btn inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm shrink-0"
+                >
+                  <Upload className="h-4 w-4" />
+                  Đăng Mod cho game này
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -159,7 +180,8 @@ export default async function GameHubPage({
           gameName={game.name}
           accentHex={game.accentHex}
           categories={categories}
-          mods={game.mods}
+          mods={serializedMods}
+          canUpload={isStaff}
         />
       </div>
     </div>

@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ error: "Chỉ Admin / Moderator mới có quyền truy cập hàng chờ kiểm duyệt." }, { status: 403 });
   }
 
-  const [pendingMods, customGames] = await Promise.all([
+  const [pendingMods, openReports, allMods] = await Promise.all([
     prisma.mod.findMany({
       where: { status: "PENDING" },
       include: {
@@ -19,13 +19,26 @@ export async function GET() {
       },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.game.findMany({
-      where: { catalogStatus: "CUSTOM_PENDING" },
+    prisma.modReport.findMany({
+      where: { status: "OPEN" },
+      include: {
+        mod: { include: { game: { select: { slug: true, name: true } } } },
+        reporter: { select: { username: true, displayName: true } },
+      },
       orderBy: { createdAt: "desc" },
+    }),
+    prisma.mod.findMany({
+      include: {
+        game: { select: { slug: true, name: true } },
+        category: { select: { name: true } },
+        _count: { select: { files: true, bugs: true } },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 60,
     }),
   ]);
 
-  return NextResponse.json({ pendingMods, customGames });
+  return NextResponse.json({ pendingMods, openReports, allMods });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -36,12 +49,30 @@ export async function PATCH(req: NextRequest) {
 
   const body = (await req.json()) as {
     modId?: string;
-    action?: "APPROVE" | "REJECT";
-    gameId?: string;
+    action?: "APPROVE" | "REJECT" | "HIDE";
+    reportId?: string;
+    reportStatus?: "RESOLVED" | "DISMISSED";
+    adminNote?: string;
   };
 
+  if (body.reportId && body.reportStatus) {
+    await prisma.modReport.update({
+      where: { id: body.reportId },
+      data: {
+        status: body.reportStatus,
+        adminNote: body.adminNote?.trim() || null,
+      },
+    });
+    return NextResponse.json({ ok: true });
+  }
+
   if (body.modId && body.action) {
-    const newStatus = body.action === "APPROVE" ? "PUBLISHED" : "REJECTED";
+    const newStatus =
+      body.action === "APPROVE"
+        ? "PUBLISHED"
+        : body.action === "HIDE"
+        ? "HIDDEN"
+        : "REJECTED";
     const mod = await prisma.mod.update({
       where: { id: body.modId },
       data: { status: newStatus },
@@ -69,14 +100,5 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, status: newStatus });
   }
 
-  if (body.gameId && body.action) {
-    await prisma.game.update({
-      where: { id: body.gameId },
-      data: { catalogStatus: body.action === "APPROVE" ? "CATALOG_ONLY" : "CUSTOM_PENDING" },
-    });
-    return NextResponse.json({ ok: true });
-  }
-
   return NextResponse.json({ error: "Thiếu tham số kiểm duyệt." }, { status: 400 });
 }
-

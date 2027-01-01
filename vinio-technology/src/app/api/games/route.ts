@@ -24,8 +24,11 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "Vui lòng đăng nhập để thêm game PC mới." }, { status: 401 });
+    if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
+      return NextResponse.json(
+        { error: "Chỉ Quản trị viên mới có quyền thêm game PC tùy chỉnh." },
+        { status: 403 }
+      );
     }
 
     const body = (await req.json()) as {

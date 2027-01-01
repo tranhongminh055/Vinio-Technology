@@ -16,9 +16,22 @@ import {
   Menu,
   X,
   Sparkles,
+  Bell,
+  CheckCheck,
 } from "lucide-react";
 import CommandPalette from "./CommandPalette";
 import AuthModal from "./AuthModal";
+import { formatRelativeDate } from "@/lib/utils";
+
+interface NotifItem {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  linkUrl: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
 
 export interface NavUser {
   id: string;
@@ -36,10 +49,44 @@ export default function Navbar({ initialUser }: { initialUser: NavUser | null })
   const [cmdOpen, setCmdOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState<NotifItem[]>([]);
 
   useEffect(() => {
     setUser(initialUser);
   }, [initialUser]);
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0);
+      setNotifications([]);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/notifications")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled) {
+          setUnreadCount(d.unreadCount || 0);
+          setNotifications(d.notifications || []);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user, pathname]);
+
+  async function markAllNotificationsRead() {
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ markAll: true }),
+    });
+    setUnreadCount(0);
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -141,27 +188,93 @@ export default function Navbar({ initialUser }: { initialUser: NavUser | null })
               </kbd>
             </button>
 
-            <Link
-              href="/upload"
-              className="brand-btn hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl px-3.5 py-2 text-sm"
-            >
-              <Upload className="h-4 w-4 shrink-0" />
-              <span>Đăng Mod</span>
-            </Link>
+            {isStaff && (
+              <Link
+                href="/upload"
+                className="brand-btn hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl px-3.5 py-2 text-sm"
+              >
+                <Upload className="h-4 w-4 shrink-0" />
+                <span>Đăng Mod</span>
+              </Link>
+            )}
 
             {user ? (
-              <div className="hidden sm:flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/10 bg-white/[0.04] pl-3 pr-1.5 py-1">
-                <div className="flex flex-col text-right leading-tight">
-                  <span className="text-xs font-semibold text-white whitespace-nowrap">{user.displayName}</span>
-                  <span className="text-[10px] font-mono text-[#10F5A0] whitespace-nowrap">{user.role}</span>
+              <div className="hidden sm:flex items-center gap-2 shrink-0">
+                {/* Notification Bell (Nexus Tracking Updates) */}
+                <div className="relative">
+                  <button
+                    onClick={() => setNotifOpen((v) => !v)}
+                    title="Thông báo cập nhật Mod"
+                    className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 transition hover:border-[#10F5A0]/40 hover:text-white"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {unreadCount > 0 && (
+                      <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#10F5A0] px-1 font-mono text-[10px] font-extrabold text-black">
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-white/15 bg-[#0c111d] shadow-2xl z-50">
+                      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                        <span className="text-xs font-bold text-white">Thông báo ({unreadCount} mới)</span>
+                        {unreadCount > 0 && (
+                          <button
+                            onClick={markAllNotificationsRead}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#10F5A0] hover:underline"
+                          >
+                            <CheckCheck className="h-3.5 w-3.5" /> Đã đọc hết
+                          </button>
+                        )}
+                      </div>
+                      <div className="max-h-72 overflow-y-auto divide-y divide-white/[0.06]">
+                        {notifications.length === 0 ? (
+                          <p className="p-5 text-center text-xs text-slate-400">
+                            Chưa có thông báo mới. Bấm <strong>Theo dõi</strong> ở các bản mod để nhận tin cập nhật!
+                          </p>
+                        ) : (
+                          notifications.map((n) => (
+                            <Link
+                              key={n.id}
+                              href={n.linkUrl || "/profile"}
+                              onClick={() => setNotifOpen(false)}
+                              className={`block px-4 py-3 transition hover:bg-white/[0.05] ${
+                                !n.isRead ? "bg-[#10F5A0]/[0.05]" : ""
+                              }`}
+                            >
+                              <p className="text-xs font-bold text-white line-clamp-1">{n.title}</p>
+                              <p className="mt-0.5 text-[11px] text-slate-400 line-clamp-2">{n.message}</p>
+                              <p className="mt-1 text-[10px] text-slate-500">{formatRelativeDate(n.createdAt)}</p>
+                            </Link>
+                          ))
+                        )}
+                      </div>
+                      <Link
+                        href="/profile?tab=notifications"
+                        onClick={() => setNotifOpen(false)}
+                        className="block border-t border-white/10 bg-[#080c14] py-2.5 text-center text-xs font-semibold text-[#22D3EE] hover:text-[#10F5A0]"
+                      >
+                        Mở Tracking Centre →
+                      </Link>
+                    </div>
+                  )}
                 </div>
-                <button
-                  onClick={handleLogout}
-                  title="Đăng xuất"
-                  className="rounded-lg p-1.5 shrink-0 text-slate-400 transition hover:bg-white/10 hover:text-rose-400"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
+
+                {/* User Chip -> Profile / Tracking Centre */}
+                <div className="flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/10 bg-white/[0.04] pl-3 pr-1.5 py-1">
+                  <Link href="/profile" className="flex flex-col text-right leading-tight hover:opacity-85 transition">
+                    <span className="text-xs font-semibold text-white whitespace-nowrap">{user.displayName}</span>
+                    <span className="text-[10px] font-mono text-[#10F5A0] whitespace-nowrap">{user.role}</span>
+                  </Link>
+                  <button
+                    onClick={handleLogout}
+                    title="Đăng xuất"
+                    className="rounded-lg p-1.5 shrink-0 text-slate-400 transition hover:bg-white/10 hover:text-rose-400"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             ) : (
               <button
@@ -211,13 +324,15 @@ export default function Navbar({ initialUser }: { initialUser: NavUser | null })
               </Link>
             )}
             <div className="pt-2 flex gap-2">
-              <Link
-                href="/upload"
-                onClick={() => setMobileMenuOpen(false)}
-                className="brand-btn flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm"
-              >
-                <Upload className="h-4 w-4" /> Đăng Mod
-              </Link>
+              {isStaff && (
+                <Link
+                  href="/upload"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="brand-btn flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm"
+                >
+                  <Upload className="h-4 w-4" /> Đăng Mod
+                </Link>
+              )}
               {user ? (
                 <button
                   onClick={() => {

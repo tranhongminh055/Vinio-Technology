@@ -39,6 +39,9 @@ import {
   Loader2,
   HardDrive,
   Cloud,
+  Flag,
+  Layers,
+  Settings2,
 } from "lucide-react";
 
 interface ModFileItem {
@@ -122,6 +125,14 @@ export interface ModDetailPayload {
   files: ModFileItem[];
   images: Array<{ id: string; url: string; caption: string | null }>;
   dependencies: DependencyItem[];
+  requiredBy?: Array<{
+    id: string;
+    mod: { id: string; slug: string; title: string; latestVersion: string; game: { slug: string } };
+  }>;
+  collectionItems?: Array<{
+    id: string;
+    collection: { id: string; slug: string; title: string; successRate: number };
+  }>;
   changelogs: Array<{ id: string; version: string; changesMd: string; createdAt: string }>;
   bugs: BugItem[];
   posts: PostItem[];
@@ -176,6 +187,14 @@ export default function ModDetailClient({
   const [bugGameVer, setBugGameVer] = useState("");
   const [bugPriority, setBugPriority] = useState("MEDIUM");
   const [submittingBug, setSubmittingBug] = useState(false);
+  const [replyingBugId, setReplyingBugId] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState("");
+
+  // Report Mod Modal (DMCA / Broken Link / Malware — Nexus Trust Flow)
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("BROKEN_LINK");
+  const [reportDetails, setReportDetails] = useState("");
+  const [submittingReport, setSubmittingReport] = useState(false);
 
   const origin = MOD_ORIGIN_META[mod.modOrigin] || MOD_ORIGIN_META.ORIGINAL;
   const permissions = safeJsonParse<Record<string, string | boolean>>(mod.permissionsJson, {});
@@ -306,16 +325,40 @@ export default function ModDetailClient({
     }
   }
 
-  async function handleBugStatusUpdate(bugId: string, status: string) {
+  async function handleBugStatusUpdate(bugId: string, status: string, authorReply?: string) {
     const res = await fetch(`/api/mods/${mod.id}/bugs`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bugId, status }),
+      body: JSON.stringify({ bugId, status, ...(authorReply !== undefined ? { authorReply } : {}) }),
     });
     const data = await res.json();
     if (res.ok && data.bug) {
       setBugs((prev) => prev.map((b) => (b.id === bugId ? data.bug : b)));
-      showNotice("ok", "Đã cập nhật trạng thái lỗi.");
+      setReplyingBugId(null);
+      setReplyDraft("");
+      showNotice("ok", "Đã cập nhật trạng thái & gửi thông báo cho người báo lỗi.");
+    }
+  }
+
+  async function handleReportSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmittingReport(true);
+    try {
+      const res = await fetch(`/api/mods/${mod.id}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reportReason, details: reportDetails }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showNotice("warn", data.error || "Không thể gửi báo cáo.");
+        return;
+      }
+      setReportOpen(false);
+      setReportDetails("");
+      showNotice("ok", "Đã gửi báo cáo tới đội ngũ Kiểm duyệt Vinio Technology (xử lý trong 24–48h).");
+    } finally {
+      setSubmittingReport(false);
     }
   }
 
@@ -334,11 +377,10 @@ export default function ModDetailClient({
       {/* Live Toast */}
       {toast && (
         <div
-          className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-xl ${
-            toast.type === "ok"
-              ? "border-[#10F5A0]/40 bg-[#071915]/95 text-[#10F5A0]"
-              : "border-amber-400/40 bg-[#1c1408]/95 text-amber-200"
-          }`}
+          className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-xl ${toast.type === "ok"
+            ? "border-[#10F5A0]/40 bg-[#071915]/95 text-[#10F5A0]"
+            : "border-amber-400/40 bg-[#1c1408]/95 text-amber-200"
+            }`}
         >
           {toast.type === "ok" ? <ShieldCheck className="h-5 w-5 shrink-0" /> : <AlertTriangle className="h-5 w-5 shrink-0" />}
           <span>{toast.text}</span>
@@ -359,17 +401,15 @@ export default function ModDetailClient({
                 <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1 text-xs">
                   <button
                     onClick={() => setShowCompare(true)}
-                    className={`rounded-lg px-3 py-1 font-semibold transition ${
-                      showCompare ? "bg-[#10F5A0] text-black" : "text-slate-300 hover:text-white"
-                    }`}
+                    className={`rounded-lg px-3 py-1 font-semibold transition ${showCompare ? "bg-[#10F5A0] text-black" : "text-slate-300 hover:text-white"
+                      }`}
                   >
                     Kéo so sánh Trước / Sau
                   </button>
                   <button
                     onClick={() => setShowCompare(false)}
-                    className={`rounded-lg px-3 py-1 font-semibold transition ${
-                      !showCompare ? "bg-[#22D3EE] text-black" : "text-slate-300 hover:text-white"
-                    }`}
+                    className={`rounded-lg px-3 py-1 font-semibold transition ${!showCompare ? "bg-[#22D3EE] text-black" : "text-slate-300 hover:text-white"
+                      }`}
                   >
                     Bộ ảnh ({Math.max(1, mod.images.length)})
                   </button>
@@ -395,11 +435,10 @@ export default function ModDetailClient({
                   <button
                     key={img.id}
                     onClick={() => setSelectedGalleryUrl(img.url)}
-                    className={`overflow-hidden rounded-xl border transition ${
-                      selectedGalleryUrl === img.url
-                        ? "border-[#10F5A0] ring-2 ring-[#10F5A0]/30"
-                        : "border-white/10 opacity-70 hover:opacity-100"
-                    }`}
+                    className={`overflow-hidden rounded-xl border transition ${selectedGalleryUrl === img.url
+                      ? "border-[#10F5A0] ring-2 ring-[#10F5A0]/30"
+                      : "border-white/10 opacity-70 hover:opacity-100"
+                      }`}
                   >
                     <img src={img.url} alt={img.caption || ""} className="aspect-video w-full object-cover" />
                   </button>
@@ -424,11 +463,10 @@ export default function ModDetailClient({
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                    active
-                      ? "bg-[#10F5A0] text-[#041014] shadow-lg shadow-emerald-500/20"
-                      : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
-                  }`}
+                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition ${active
+                    ? "bg-[#10F5A0] text-[#041014] shadow-lg shadow-emerald-500/20"
+                    : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                    }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   {tab.label}
@@ -722,11 +760,10 @@ export default function ModDetailClient({
                   {posts.map((post) => (
                     <div
                       key={post.id}
-                      className={`rounded-2xl border p-4 ${
-                        post.isPinned
-                          ? "border-[#10F5A0]/30 bg-[#10F5A0]/[0.04]"
-                          : "border-white/10 bg-[#080c14]"
-                      }`}
+                      className={`rounded-2xl border p-4 ${post.isPinned
+                        ? "border-[#10F5A0]/30 bg-[#10F5A0]/[0.04]"
+                        : "border-white/10 bg-[#080c14]"
+                        }`}
                     >
                       <div className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2">
@@ -852,7 +889,43 @@ export default function ModDetailClient({
                         </div>
                         {bug.authorReply && (
                           <div className="mt-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-emerald-200">
-                            <strong>Phản hồi từ tác giả:</strong> {bug.authorReply}
+                            <strong>Phản hồi từ Quản trị / Tác giả:</strong> {bug.authorReply}
+                          </div>
+                        )}
+                        {canManageBugs && (
+                          <div className="pt-1">
+                            {replyingBugId === bug.id ? (
+                              <div className="flex gap-2">
+                                <input
+                                  value={replyDraft}
+                                  onChange={(e) => setReplyDraft(e.target.value)}
+                                  placeholder="Nhập phản hồi hướng dẫn khắc phục cho người chơi..."
+                                  className="flex-1 rounded-lg border border-white/15 bg-[#05070c] px-3 py-1.5 text-xs text-white outline-none focus:border-[#10F5A0]"
+                                />
+                                <button
+                                  onClick={() => handleBugStatusUpdate(bug.id, bug.status, replyDraft)}
+                                  className="brand-btn rounded-lg px-3 py-1.5 text-xs"
+                                >
+                                  Gửi
+                                </button>
+                                <button
+                                  onClick={() => setReplyingBugId(null)}
+                                  className="rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-slate-400"
+                                >
+                                  Hủy
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setReplyingBugId(bug.id);
+                                  setReplyDraft(bug.authorReply || "");
+                                }}
+                                className="text-[11px] font-semibold text-[#22D3EE] hover:underline"
+                              >
+                                {bug.authorReply ? "Chỉnh sửa phản hồi" : "+ Viết phản hồi chính thức"}
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -874,6 +947,14 @@ export default function ModDetailClient({
           <div className="lg:sticky lg:top-20 space-y-4">
             {/* Primary Download & Actions Card */}
             <div className="glass-panel rounded-2xl p-5 space-y-4">
+              {canManageBugs && (
+                <Link
+                  href={`/admin/mods/${mod.id}`}
+                  className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/40 bg-amber-500/10 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20"
+                >
+                  <Settings2 className="h-3.5 w-3.5" /> Quản lý Mod & Đăng phiên bản mới
+                </Link>
+              )}
               <div className="flex items-center justify-between">
                 <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-xs font-bold text-[#10F5A0]">
                   v{mod.latestVersion}
@@ -906,22 +987,20 @@ export default function ModDetailClient({
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   onClick={handleEndorse}
-                  className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-2.5 text-xs font-bold transition ${
-                    endorsed
-                      ? "border-[#10F5A0] bg-[#10F5A0]/15 text-[#10F5A0]"
-                      : "border-white/15 bg-white/[0.04] text-slate-200 hover:border-[#10F5A0]/50"
-                  }`}
+                  className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-2.5 text-xs font-bold transition ${endorsed
+                    ? "border-[#10F5A0] bg-[#10F5A0]/15 text-[#10F5A0]"
+                    : "border-white/15 bg-white/[0.04] text-slate-200 hover:border-[#10F5A0]/50"
+                    }`}
                 >
                   <ThumbsUp className="h-4 w-4 shrink-0" />
                   {endorsed ? "Đã Endorse" : "Endorse"} ({formatNumber(endorseCount)})
                 </button>
                 <button
                   onClick={handleTrack}
-                  className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-2.5 text-xs font-bold transition ${
-                    tracked
-                      ? "border-[#22D3EE] bg-[#22D3EE]/15 text-[#22D3EE]"
-                      : "border-white/15 bg-white/[0.04] text-slate-200 hover:border-[#22D3EE]/50"
-                  }`}
+                  className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-2.5 text-xs font-bold transition ${tracked
+                    ? "border-[#22D3EE] bg-[#22D3EE]/15 text-[#22D3EE]"
+                    : "border-white/15 bg-white/[0.04] text-slate-200 hover:border-[#22D3EE]/50"
+                    }`}
                 >
                   {tracked ? <BellRing className="h-4 w-4 shrink-0" /> : <Bell className="h-4 w-4 shrink-0" />}
                   {tracked ? "Đang theo dõi" : "Theo dõi"}
@@ -1039,11 +1118,10 @@ export default function ModDetailClient({
                           </a>
                         )}
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
-                            dep.isRequired
-                              ? "bg-rose-500/20 text-rose-300"
-                              : "bg-slate-500/20 text-slate-300"
-                          }`}
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${dep.isRequired
+                            ? "bg-rose-500/20 text-rose-300"
+                            : "bg-slate-500/20 text-slate-300"
+                            }`}
                         >
                           {dep.isRequired ? "Bắt buộc" : "Tùy chọn"}
                         </span>
@@ -1053,10 +1131,118 @@ export default function ModDetailClient({
                   ))}
                 </div>
               )}
+              {mod.requiredBy && mod.requiredBy.length > 0 && (
+                <div className="border-t border-white/[0.07] pt-3 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+                    Các Mod đang yêu cầu Mod này ({mod.requiredBy.length})
+                  </p>
+                  <div className="space-y-1.5">
+                    {mod.requiredBy.map((req) => (
+                      <Link
+                        key={req.id}
+                        href={`/games/${req.mod.game.slug}/mods/${req.mod.slug}`}
+                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[#080c14] px-2.5 py-2 text-xs hover:border-[#22D3EE]/40 transition"
+                      >
+                        <span className="truncate font-semibold text-white">{req.mod.title}</span>
+                        <span className="font-mono text-[10px] text-[#10F5A0] ml-2 shrink-0">
+                          v{req.mod.latestVersion}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Included in Collections (Nexus Feature) */}
+            {mod.collectionItems && mod.collectionItems.length > 0 && (
+              <div className="glass-panel rounded-2xl p-4 space-y-2.5">
+                <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-300">
+                  <Layers className="h-3.5 w-3.5" /> Có mặt trong Bộ sưu tập ({mod.collectionItems.length})
+                </h3>
+                <div className="space-y-2">
+                  {mod.collectionItems.map((ci) => (
+                    <Link
+                      key={ci.id}
+                      href={`/collections/${ci.collection.slug}`}
+                      className="block rounded-xl border border-violet-400/20 bg-violet-500/[0.06] p-2.5 text-xs hover:border-violet-400/50 transition"
+                    >
+                      <p className="font-bold text-white">{ci.collection.title}</p>
+                      <p className="mt-0.5 text-[11px] text-emerald-300">
+                        {ci.collection.successRate}% tỷ lệ cài thành công
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Report DMCA / Broken Link Button */}
+            <button
+              onClick={() => setReportOpen(true)}
+              className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.02] py-2.5 text-xs font-medium text-slate-400 transition hover:border-rose-400/35 hover:text-rose-300"
+            >
+              <Flag className="h-3.5 w-3.5" /> Báo cáo link hỏng / DMCA / Vi phạm
+            </button>
           </div>
         </aside>
       </div>
+
+      {/* Report Mod Modal */}
+      {reportOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          onClick={() => setReportOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0c111d] p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Flag className="h-4 w-4 text-rose-400" /> Báo cáo bản Mod này
+              </h3>
+              <button onClick={() => setReportOpen(false)} className="text-slate-400 hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleReportSubmit} className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-300">Lý do báo cáo</label>
+                <select
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#07090E] px-3 py-2.5 text-xs text-white"
+                >
+                  <option value="BROKEN_LINK">Link Mirror bị hỏng / không tải được</option>
+                  <option value="INCOMPATIBLE">Hỏng trên phiên bản game mới nhất</option>
+                  <option value="DMCA">Vi phạm bản quyền / Yêu cầu gỡ bỏ DMCA</option>
+                  <option value="MALWARE">Nghi vấn tệp không an toàn</option>
+                  <option value="OTHER">Lý do khác</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-300">Chi tiết cụ thể *</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={reportDetails}
+                  onChange={(e) => setReportDetails(e.target.value)}
+                  placeholder="Mô tả rõ đường dẫn lỗi, bằng chứng bản quyền hoặc phiên bản game..."
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#07090E] p-3 text-xs text-white outline-none focus:border-[#10F5A0]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={submittingReport}
+                className="w-full rounded-xl bg-rose-500 py-2.5 text-xs font-bold text-white hover:bg-rose-400 transition"
+              >
+                {submittingReport ? "Đang gửi..." : "Gửi báo cáo tới Kiểm duyệt viên"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Dependency Reminder Modal (Proven Nexus UX!) */}
       {depModalFile && (

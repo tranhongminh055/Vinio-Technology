@@ -42,8 +42,10 @@ interface ExternalSteamResult {
 
 export default function GamesDirectoryClient({
   initialGames,
+  canAddCustomGame = false,
 }: {
   initialGames: LocalGame[];
+  canAddCustomGame?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -161,13 +163,15 @@ export default function GamesDirectoryClient({
               Gõ tên <strong className="text-white">bất kỳ game PC nào</strong> (hoặc dán thẳng link Steam Store) để tìm trong hơn 100.000+ tựa game toàn cầu và mở Game Hub tức thì. Game Indie/itch.io không có trên Steam? Bấm nút thêm mới ngay bên phải!
             </p>
           </div>
-          <button
-            onClick={() => setCustomOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#10F5A0]/40 bg-[#10F5A0]/10 px-4 py-3 text-sm font-bold text-[#10F5A0] transition hover:bg-[#10F5A0]/20 shrink-0"
-          >
-            <PlusCircle className="h-4 w-4" />
-            Thêm Game PC Độc Lập / Indie
-          </button>
+          {canAddCustomGame && (
+            <button
+              onClick={() => setCustomOpen(true)}
+              className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#10F5A0]/40 bg-[#10F5A0]/10 px-4 py-3 text-sm font-bold text-[#10F5A0] transition hover:bg-[#10F5A0]/20 shrink-0"
+            >
+              <PlusCircle className="h-4 w-4" />
+              Thêm Game PC Độc Lập / Indie
+            </button>
+          )}
         </div>
 
         {/* Live Universal Search Input */}

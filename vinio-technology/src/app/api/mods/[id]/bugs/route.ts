@@ -72,8 +72,24 @@ export async function PATCH(
     },
     include: {
       reporter: { select: { id: true, username: true, displayName: true } },
+      mod: { include: { game: { select: { slug: true } } } },
     },
   });
+
+  // Notify bug reporter when Admin/Author updates status or replies
+  if (updated.reporterId !== user.id) {
+    await prisma.notification.create({
+      data: {
+        userId: updated.reporterId,
+        type: "BUG_REPLY",
+        title: `Phản hồi báo lỗi: ${updated.title}`,
+        message: body.authorReply
+          ? body.authorReply.slice(0, 140)
+          : `Trạng thái lỗi đã được cập nhật sang ${updated.status}.`,
+        linkUrl: `/games/${updated.mod.game.slug}/mods/${updated.mod.slug}`,
+      },
+    });
+  }
 
   return NextResponse.json({ bug: updated });
 }

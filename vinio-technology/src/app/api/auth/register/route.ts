@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
         displayName,
         email,
         passwordHash,
-        role: "CREATOR",
+        role: "USER",
         badgesJson: JSON.stringify(["Thành viên mới"]),
         reputationPoints: 50,
       },

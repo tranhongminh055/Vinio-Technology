@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { formatNumber } from "@/lib/utils";
-import { Layers, CheckCircle2, Download, ThumbsUp, ArrowRight } from "lucide-react";
+import { Layers, CheckCircle2, Download, ThumbsUp, ArrowRight, PlusCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -10,28 +11,42 @@ export const metadata = {
 };
 
 export default async function CollectionsPage() {
-  const collections = await prisma.collection.findMany({
-    include: {
-      game: { select: { slug: true, name: true, accentHex: true } },
-      author: { select: { displayName: true } },
-      items: {
-        orderBy: { loadOrder: "asc" },
-        include: { mod: { select: { title: true, latestVersion: true } } },
+  const [collections, currentUser] = await Promise.all([
+    prisma.collection.findMany({
+      include: {
+        game: { select: { slug: true, name: true, accentHex: true } },
+        author: { select: { displayName: true } },
+        items: {
+          orderBy: { loadOrder: "asc" },
+          include: { mod: { select: { title: true, latestVersion: true } } },
+        },
       },
-    },
-    orderBy: { totalDownloads: "desc" },
-  });
+      orderBy: { totalDownloads: "desc" },
+    }),
+    getCurrentUser(),
+  ]);
+  const isStaff = Boolean(currentUser && (currentUser.role === "ADMIN" || currentUser.role === "MODERATOR"));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-      <div className="glass-panel rounded-3xl p-7">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 px-3 py-1 text-xs font-bold text-violet-300">
-          <Layers className="h-3.5 w-3.5" /> Collections & Load Order Chuẩn
-        </span>
-        <h1 className="mt-3 text-3xl font-extrabold text-white">Bộ sưu tập Mod tuyển chọn</h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-300">
-          Các bộ mod đã được cộng đồng kiểm thử tương thích 100% theo đúng thứ tự cài đặt (Load Order) để người mới chỉ cần làm theo từng bước, không lo xung đột hay văng game.
-        </p>
+      <div className="glass-panel rounded-3xl p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 px-3 py-1 text-xs font-bold text-violet-300">
+            <Layers className="h-3.5 w-3.5" /> Collections & Load Order Chuẩn
+          </span>
+          <h1 className="mt-3 text-3xl font-extrabold text-white">Bộ sưu tập Mod tuyển chọn</h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-300">
+            Các bộ mod đã được cộng đồng kiểm thử tương thích 100% theo đúng thứ tự cài đặt (Load Order) để người mới chỉ cần làm theo từng bước, không lo xung đột hay văng game.
+          </p>
+        </div>
+        {isStaff && (
+          <Link
+            href="/collections/new"
+            className="brand-btn inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm shrink-0"
+          >
+            <PlusCircle className="h-4 w-4" /> Tạo Bộ sưu tập mới
+          </Link>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
