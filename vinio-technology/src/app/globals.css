@@ -72,6 +72,7 @@ body {
   background: linear-gradient(135deg, #10f5a0 0%, #22d3ee 100%);
   color: #041014;
   font-weight: 700;
+  white-space: nowrap;
   transition: filter 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 

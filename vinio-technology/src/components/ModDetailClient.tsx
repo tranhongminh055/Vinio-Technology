@@ -906,24 +906,24 @@ export default function ModDetailClient({
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   onClick={handleEndorse}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition ${
+                  className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-2.5 text-xs font-bold transition ${
                     endorsed
                       ? "border-[#10F5A0] bg-[#10F5A0]/15 text-[#10F5A0]"
                       : "border-white/15 bg-white/[0.04] text-slate-200 hover:border-[#10F5A0]/50"
                   }`}
                 >
-                  <ThumbsUp className="h-4 w-4" />
+                  <ThumbsUp className="h-4 w-4 shrink-0" />
                   {endorsed ? "Đã Endorse" : "Endorse"} ({formatNumber(endorseCount)})
                 </button>
                 <button
                   onClick={handleTrack}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition ${
+                  className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-2.5 text-xs font-bold transition ${
                     tracked
                       ? "border-[#22D3EE] bg-[#22D3EE]/15 text-[#22D3EE]"
                       : "border-white/15 bg-white/[0.04] text-slate-200 hover:border-[#22D3EE]/50"
                   }`}
                 >
-                  {tracked ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+                  {tracked ? <BellRing className="h-4 w-4 shrink-0" /> : <Bell className="h-4 w-4 shrink-0" />}
                   {tracked ? "Đang theo dõi" : "Theo dõi"}
                 </button>
               </div>
