@@ -1,0 +1,288 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String           @id @default(cuid())
+  username         String           @unique
+  displayName      String
+  email            String           @unique
+  passwordHash     String
+  avatarUrl        String?
+  bio              String?
+  role             String           @default("USER") // USER | CREATOR | MODERATOR | ADMIN
+  badgesJson       String           @default("[]")
+  reputationPoints Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  sessions     Session[]
+  mods         Mod[]
+  bugs         ModBug[]
+  posts        ModPost[]
+  downloads    ModDownload[]
+  endorsements ModEndorsement[]
+  tracks       ModTrack[]
+  collections  Collection[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Game {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  name           String
+  normalizedName String
+  steamAppId     Int?     @unique
+  igdbId         Int?     @unique
+  storeUrl       String?
+  catalogStatus  String   @default("ACTIVE_HUB") // ACTIVE_HUB | CATALOG_ONLY | CUSTOM_PENDING
+  isCustomGame   Boolean  @default(false)
+  genresJson     String   @default("[]")
+  releaseYear    Int?
+  developer      String?
+  description    String?
+  coverUrl       String
+  heroBgUrl      String
+  accentHex      String   @default("#10F5A0")
+  activeModCount Int      @default(0)
+  totalDownloads Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  categories  Category[]
+  mods        Mod[]
+  collections Collection[]
+
+  @@index([normalizedName])
+  @@index([catalogStatus])
+}
+
+model Category {
+  id        String  @id @default(cuid())
+  gameId    String? // null = Universal Category available to ALL PC games
+  game      Game?   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  slug      String
+  name      String
+  icon      String  @default("Sparkles")
+  sortOrder Int     @default(0)
+
+  mods Mod[]
+
+  @@unique([gameId, slug])
+}
+
+model Mod {
+  id                 String   @id @default(cuid())
+  gameId             String
+  game               Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  authorId           String
+  author             User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  categoryId         String
+  category           Category @relation(fields: [categoryId], references: [id])
+  slug               String
+  title              String
+  normalizedTitle    String
+  summary            String
+  descriptionMd      String
+  installGuideMd     String
+  modOrigin          String   @default("ORIGINAL") // ORIGINAL | TRANSLATION | CURATED
+  originalAuthorName String?
+  originalSourceUrl  String?
+  permissionsJson    String   @default("{}")
+  compatibilityJson  String   @default("{}")
+  tagsJson           String   @default("[]")
+  coverImageUrl      String
+  beforeImageUrl     String?
+  afterImageUrl      String?
+  videoUrl           String?
+  status             String   @default("PUBLISHED") // PENDING | PUBLISHED | HIDDEN | REJECTED
+  isNsfw             Boolean  @default(false)
+  hasVietnameseGuide Boolean  @default(true)
+  latestVersion      String   @default("1.0.0")
+  totalDownloads     Int      @default(0)
+  uniqueDownloads    Int      @default(0)
+  endorsementCount   Int      @default(0)
+  viewCount          Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  files           ModFile[]
+  images          ModImage[]
+  dependencies    ModDependency[]  @relation("ModDependencies")
+  requiredBy      ModDependency[]  @relation("RequiredByMods")
+  changelogs      ModChangelog[]
+  bugs            ModBug[]
+  posts           ModPost[]
+  downloads       ModDownload[]
+  endorsements    ModEndorsement[]
+  tracks          ModTrack[]
+  collectionItems CollectionItem[]
+
+  @@unique([gameId, slug])
+  @@index([normalizedTitle])
+  @@index([gameId, status])
+}
+
+model ModFile {
+  id               String   @id @default(cuid())
+  modId            String
+  mod              Mod      @relation(fields: [modId], references: [id], onDelete: Cascade)
+  name             String
+  version          String
+  fileCategory     String   @default("MAIN") // MAIN | UPDATE | OPTIONAL | MISC | OLD
+  description      String?
+  storageType      String   @default("LOCAL_HOSTED") // R2_HOSTED | LOCAL_HOSTED | EXTERNAL_MIRROR
+  storageKey       String?
+  originalFileName String?
+  mirrorLinksJson  String   @default("[]")
+  archiveTreeJson  String   @default("[]")
+  sizeBytes        Float    @default(0)
+  sha256           String?
+  scanStatus       String   @default("CLEAN") // PENDING | CLEAN | SUSPICIOUS | INFECTED
+  scanDetail       String?
+  downloadCount    Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  downloads ModDownload[]
+}
+
+model ModImage {
+  id        String @id @default(cuid())
+  modId     String
+  mod       Mod    @relation(fields: [modId], references: [id], onDelete: Cascade)
+  url       String
+  caption   String?
+  sortOrder Int    @default(0)
+}
+
+model ModDependency {
+  id            String  @id @default(cuid())
+  modId         String
+  mod           Mod     @relation("ModDependencies", fields: [modId], references: [id], onDelete: Cascade)
+  requiredModId String?
+  requiredMod   Mod?    @relation("RequiredByMods", fields: [requiredModId], references: [id], onDelete: SetNull)
+  externalName  String?
+  externalUrl   String?
+  isRequired    Boolean @default(true)
+  notes         String?
+}
+
+model ModChangelog {
+  id        String   @id @default(cuid())
+  modId     String
+  mod       Mod      @relation(fields: [modId], references: [id], onDelete: Cascade)
+  version   String
+  changesMd String
+  createdAt DateTime @default(now())
+}
+
+model ModBug {
+  id          String   @id @default(cuid())
+  modId       String
+  mod         Mod      @relation(fields: [modId], references: [id], onDelete: Cascade)
+  reporterId  String
+  reporter    User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  gameVersion String?
+  status      String   @default("NEW") // NEW | CONFIRMED | FIXING | FIXED | NOT_A_BUG
+  priority    String   @default("MEDIUM") // LOW | MEDIUM | HIGH
+  authorReply String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ModPost {
+  id        String   @id @default(cuid())
+  modId     String
+  mod       Mod      @relation(fields: [modId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ModDownload {
+  id        String   @id @default(cuid())
+  modId     String
+  mod       Mod      @relation(fields: [modId], references: [id], onDelete: Cascade)
+  fileId    String
+  file      ModFile  @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  ipHash    String
+  createdAt DateTime @default(now())
+
+  @@index([modId, userId])
+  @@index([modId, ipHash])
+}
+
+model ModEndorsement {
+  id        String   @id @default(cuid())
+  modId     String
+  mod       Mod      @relation(fields: [modId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([modId, userId])
+}
+
+model ModTrack {
+  id        String   @id @default(cuid())
+  modId     String
+  mod       Mod      @relation(fields: [modId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([modId, userId])
+}
+
+model Collection {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  gameId           String
+  game             Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  authorId         String
+  author           User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title            String
+  summary          String
+  descriptionMd    String
+  coverUrl         String
+  successRate      Int      @default(98)
+  totalDownloads   Int      @default(0)
+  endorsementCount Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  items CollectionItem[]
+}
+
+model CollectionItem {
+  id           String     @id @default(cuid())
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  modId        String
+  mod          Mod        @relation(fields: [modId], references: [id], onDelete: Cascade)
+  loadOrder    Int        @default(1)
+  isRequired   Boolean    @default(true)
+  notes        String?
+
+  @@unique([collectionId, modId])
+}
+
